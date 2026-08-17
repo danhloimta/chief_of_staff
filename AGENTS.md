@@ -34,6 +34,27 @@ target project is ClassHub at `/Users/danhloi/work/classhub`.
   accepting it.
 - Root locks the target branch and base commit in the task contract before
   delegation. A managed agent cannot choose or move either trust anchor.
+- Resolve Chief and worker model/effort from
+  `config/model-routing.json` through `bin/chiefctl model-route` or
+  `bin/chiefctl launch-worker`. Do not silently inherit a global Codex default.
+  The configured Chief command starts a new root session; it cannot change the
+  model of an already-running root.
+- ClassHub worker profiles also resolve sandbox and approval policy from the
+  same config. The default worker uses `danger-full-access` with approvals set
+  to `never`, so Root must launch it only in its task-created worktree with a
+  bounded contract. This removes interactive command/file prompts; it does not
+  authorize push, deploy, production access, destructive cleanup, or edits
+  outside the worker's declared ownership.
+- After every delegated worker reaches `working`, Root must immediately run
+  `bin/chiefctl arm-monitor --chief-pane <root-pane-id> --pane <worker-pane-id>`.
+  This detached monitor is mandatory even if Root also keeps a foreground
+  `watch-agents` process. It must exist before Root sends a progress update or
+  ends a turn, because it wakes the idle Root pane when a worker becomes
+  `blocked` or `done`. For parallel workers, pass every active worker pane to
+  one monitor. After any wake event, Root must handle it and arm a replacement
+  monitor for every pane still working. A completion event must proceed through
+  transcript, handoff, diff, Root verification, and integration; it is not a
+  completion claim by itself.
 - Managed agents may create only worker evidence and handoffs. Only Root may
   run `taskctl.py root-verify`, integrate a candidate, or create an `ACCEPT`
   decision.

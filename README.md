@@ -25,7 +25,81 @@ MVP hỗ trợ:
 
 Root Codex vẫn là orchestration engine: nó đọc yêu cầu, lựa chọn context và gọi
 Herdr. `chiefctl` cung cấp các thao tác deterministic để tránh ghép task và gate
-bằng tay; nó không phải một daemon hay một bộ lập lịch độc lập.
+bằng tay; nó không phải một daemon hay một bộ lập lịch độc lập. Tuy nhiên Root
+không được kết thúc lượt ngay sau khi giao việc: nó giữ một subscription Herdr
+chạy trong execution session để tự được đánh thức khi worker bị nghẽn hoặc hoàn
+thành.
+
+## Model routing
+
+Model và reasoning effort được quản lý tập trung tại
+[`config/model-routing.json`](./config/model-routing.json). Cấu hình hiện tại:
+
+- Chief of Staff: Terra / medium.
+- Mọi worker role (writer, po, reviewer, explorer, gate): Luna / high,
+  `danger-full-access`, approval policy `never`.
+
+In lệnh để mở root Chief:
+
+```bash
+bin/chiefctl model-route --role chief --shell
+```
+
+In lệnh để khởi động một worker trong Herdr:
+
+```bash
+bin/chiefctl model-route --role writer --shell
+```
+
+Lệnh này luôn lấy model/effort từ config; không dùng Codex default toàn cục.
+Đổi profile hoặc mapping role trong config sẽ áp dụng cho các agent khởi động
+sau đó. Một root hoặc worker đang chạy giữ model/effort của lúc được mở; hãy
+hand off tại checkpoint thay vì cố đổi model giữa phiên.
+
+Worker được mở với:
+
+```text
+--sandbox danger-full-access --ask-for-approval never
+```
+
+Vì vậy worker có thể chạy command và sửa file trong worktree mà không chờ anh
+click xác nhận. Đây là quyền thực thi kỹ thuật, không phải quyền mở rộng phạm vi:
+task contract vẫn cấm push, deploy, production data, destructive cleanup và mọi
+thay đổi ngoài `owns`.
+
+Để Chief tự dùng profile này khi tạo worker:
+
+```bash
+bin/chiefctl launch-worker \
+  --role writer \
+  --name classhub-writer \
+  --cwd /absolute/path/to/classhub-worktree \
+  --workspace '<herdr-workspace-id>' \
+  --repository /absolute/path/to/classhub-target
+```
+
+Thêm `--dry-run` để xem chính xác lệnh Herdr/Codex trước khi tạo pane. Sau
+khi Herdr mở worker, Chief vẫn phải chờ worker sẵn sàng và đọc startup footer
+để xác nhận model/effort thực tế trước khi gửi task.
+
+Ngay khi worker chuyển sang `working`, Chief bắt buộc arm monitor chạy nền:
+
+```bash
+bin/chiefctl arm-monitor \
+  --chief-pane '<chief-pane-id>' \
+  --pane '<writer-pane-id>' \
+  --timeout-ms 1800000
+```
+
+Với nhiều worker đang chạy song song, lặp `--pane` trong cùng lệnh. Monitor là
+process tách khỏi lượt suy luận của model: nó subscribe `blocked` và `done`, rồi
+dùng `herdr pane run` gửi attention prompt trở lại Chief. Vì vậy kể cả Chief đã
+idle sau một progress update, event vẫn mở lượt mới để Chief tự xử lý. State và
+log nằm dưới `.runtime/monitors/`. Sau mỗi event, Chief arm monitor mới cho các
+pane còn `working`.
+
+`watch-agents` vẫn dùng được khi Chief muốn chờ foreground trong cùng lượt,
+nhưng không thay thế monitor nền.
 
 ## Khởi động
 

@@ -26,6 +26,22 @@ catalog and `/status` for the effective Codex session budget. Always specify
 both model and effort at launch; a global default can otherwise change cost and
 behavior without appearing in the task prompt.
 
+## Project override
+
+When this repository contains
+[`config/model-routing.json`](../config/model-routing.json), it is the
+explicit local model policy for Chief and managed-worker roles. Resolve it with:
+
+```bash
+bin/chiefctl model-route --role chief --shell
+bin/chiefctl model-route --role writer --shell
+```
+
+The config is an intentional user override of the starting defaults below.
+It controls only agents launched after the lookup. Never claim that changing it
+changes a running Codex process; hand off at a stable checkpoint and relaunch
+the appropriate role instead.
+
 ## Route by work shape
 
 | Work shape | Starting model | Starting effort | Examples |
@@ -109,6 +125,14 @@ After readiness, read the startup footer once. Confirm the actual model and
 effort before delegation, then report separate `model` and `effort` metadata
 tokens as described in `agent-lifecycle.md`. If the requested model is missing
 or a fallback launched, stop that delegation and surface the mismatch.
+
+For ClassHub managed workers, resolve execution permissions from
+`config/model-routing.json` as well. The default worker command includes
+`--sandbox danger-full-access --ask-for-approval never` so repository-local
+commands and edits do not require interactive confirmation. Launch that profile
+only in the task-created worktree. These flags remove Codex's technical approval
+gate; the task contract still forbids external actions, production changes,
+destructive cleanup, and edits outside declared ownership.
 
 Do not use GPT-5.4, GPT-5.3, older models, or a family alias for managed agents
 unless the user changes this policy. Explicit family member slugs keep routing

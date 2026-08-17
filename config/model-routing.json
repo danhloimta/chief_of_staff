@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "profiles": {
+    "chief": {
+      "model": "gpt-5.6-terra",
+      "effort": "medium"
+    },
+    "worker": {
+      "model": "gpt-5.6-luna",
+      "effort": "max",
+      "sandbox": "danger-full-access",
+      "approval_policy": "never"
+    }
+  },
+  "roles": {
+    "chief": "chief",
+    "writer": "worker",
+    "po": "worker",
+    "reviewer": "worker",
+    "explorer": "worker",
+    "gate": "worker"
+  }
+}
